@@ -1,3 +1,4 @@
+
 name: EMPRENDIA - Generar APK
 
 on:
@@ -13,9 +14,8 @@ jobs:
   build:
     name: Compilar EMPRENDIA
     runs-on: ubuntu-latest
-
     steps:
-      - name: Descargar proyecto
+      - name: Descargar repositorio
         uses: actions/checkout@v4
 
       - name: Configurar Java 17
@@ -27,52 +27,39 @@ jobs:
       - name: Configurar Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Instalar SDK Android 35
+      - name: Instalar SDK requerido
         run: |
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Configurar Gradle 8.9
+      - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Encontrar proyecto Android
-        id: project
+      - name: Verificar estructura del proyecto
         shell: bash
         run: |
           set -euo pipefail
-          SETTINGS="$(find . -type f -name settings.gradle.kts -not -path '*/.gradle/*' -print -quit)"
-          if [ -z "$SETTINGS" ]; then
-            SETTINGS="$(find . -type f -name settings.gradle -not -path '*/.gradle/*' -print -quit)"
-          fi
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: No se encontró settings.gradle.kts ni settings.gradle."
-            echo "Verifica que hayas subido el contenido completo del ZIP."
-            exit 1
-          fi
-          PROJECT_DIR="$(dirname "$SETTINGS")"
-          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
-            echo "ERROR: Se encontró $PROJECT_DIR, pero no existe el módulo app."
-            exit 1
-          fi
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-          echo "Proyecto encontrado en: $PROJECT_DIR"
+          test -f settings.gradle.kts || test -f settings.gradle
+          test -f app/build.gradle.kts || test -f app/build.gradle
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/emprendia/app/MainActivity.kt
+          test -f app/src/main/assets/index.html
 
       - name: Compilar APK EMPRENDIA
-        working-directory: ${{ steps.project.outputs.project_dir }}
         run: gradle --no-daemon --stacktrace :app:assembleDebug
 
-      - name: Verificar APK
+      - name: Verificar e identificar APK
         shell: bash
         run: |
           set -euo pipefail
-          APK="${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk"
-          test -s "$APK" || { echo "ERROR: No se generó app-debug.apk"; exit 1; }
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
           mkdir -p entrega
           cp "$APK" entrega/EMPRENDIA.apk
           ls -lh entrega/EMPRENDIA.apk
 
-      - name: Entregar APK
+      - name: Publicar APK instalable
         uses: actions/upload-artifact@v4
         with:
           name: EMPRENDIA-APK-INSTALABLE
