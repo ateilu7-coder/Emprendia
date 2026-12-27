@@ -33,7 +33,6 @@ jobs:
 
           if [ ! -f "$ZIP_FILE" ]; then
             echo "ERROR: Falta $ZIP_FILE en la raíz del repositorio."
-            echo "ZIP disponibles:"
             find . -maxdepth 2 -type f -iname '*.zip' -print
             exit 1
           fi
@@ -52,51 +51,21 @@ jobs:
           echo "Proyecto encontrado: $PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Corregir compatibilidad Java y Kotlin a 17
+      - name: Alinear compilación Java a JVM 17
         run: |
-          cat > "$RUNNER_TEMP/force-jvm17.gradle" <<'GRADLE'
+          cat > "$RUNNER_TEMP/align-java17.gradle" <<'GRADLE'
           import org.gradle.api.tasks.compile.JavaCompile
 
           allprojects {
-              afterEvaluate {
-                  tasks.withType(JavaCompile).configureEach {
-                      sourceCompatibility = '17'
-                      targetCompatibility = '17'
-                  }
-
-                  tasks.configureEach { task ->
-                      if (task.name.toLowerCase().contains('kotlin')) {
-                          task.doFirst {
-                              if (task.hasProperty('kotlinOptions')) {
-                                  task.kotlinOptions.jvmTarget = '17'
-                              }
-                          }
-                      }
-                  }
-
-                  plugins.withId('com.android.application') {
-                      android {
-                          compileOptions {
-                              sourceCompatibility JavaVersion.VERSION_17
-                              targetCompatibility JavaVersion.VERSION_17
-                          }
-                      }
-                  }
-
-                  plugins.withId('com.android.library') {
-                      android {
-                          compileOptions {
-                              sourceCompatibility JavaVersion.VERSION_17
-                              targetCompatibility JavaVersion.VERSION_17
-                          }
-                      }
-                  }
+              tasks.withType(JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
               }
           }
           GRADLE
 
       - name: Compilar APK
-        run: gradle --no-daemon -I "$RUNNER_TEMP/force-jvm17.gradle" -p "$PROJECT_DIR" :app:assembleDebug
+        run: gradle --no-daemon -I "$RUNNER_TEMP/align-java17.gradle" -p "$PROJECT_DIR" :app:assembleDebug
 
       - name: Guardar APK
         uses: actions/upload-artifact@v4
