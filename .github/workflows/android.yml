@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.3.9
+name: Crear APK de EMPRENDIA 1.4.0
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.3.9
+    name: Compilar EMPRENDIA 1.4.0
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -19,25 +19,27 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-          # Se omite la caché automática de Gradle para evitar el fallo
-          # de búsqueda de archivos que detuvo la ejecución anterior.
 
-      - name: Localizar proyecto Android
+      - name: Extraer proyecto EMPRENDIA 1.4.0
         shell: bash
         run: |
           set -euo pipefail
-          echo "Contenido descargado desde GitHub:"
-          ls -la
-          PROJECT_DIR="$(find . -type f -name settings.gradle.kts -not -path './.git/*' -printf '%h\n' | head -n 1)"
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: No se encontró settings.gradle.kts en el repositorio ni en sus subcarpetas."
-            find . -maxdepth 4 -type f | sort | head -200
+          ARCHIVE="EMPRENDIA-1.4.0-PROYECTO-LISTO-PARA-SUBIR.zip"
+          if [ ! -f "$ARCHIVE" ]; then
+            echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."
+            echo "Archivos disponibles:"
+            find . -maxdepth 2 -type f | sort | head -100
             exit 1
           fi
-          echo "Proyecto encontrado en: $PROJECT_DIR"
-          test -f "$PROJECT_DIR/app/build.gradle.kts"
-          test -f "$PROJECT_DIR/app/src/main/assets/index.html"
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/_emprendia_source"
+          unzip -q "$ARCHIVE" -d "$GITHUB_WORKSPACE/_emprendia_source"
+          if [ ! -f "$GITHUB_WORKSPACE/_emprendia_source/settings.gradle.kts" ]; then
+            echo "ERROR: El ZIP no contiene settings.gradle.kts en su raíz."
+            find "$GITHUB_WORKSPACE/_emprendia_source" -maxdepth 4 -type f | sort | head -100
+            exit 1
+          fi
+          echo "PROJECT_DIR=$GITHUB_WORKSPACE/_emprendia_source" >> "$GITHUB_ENV"
+          echo "Proyecto extraído correctamente."
 
       - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -49,9 +51,13 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          grep -q 'versionName = "1.3.9"' app/build.gradle.kts
-          grep -q 'versionCode = 9' app/build.gradle.kts
-          echo "Estructura y versión 1.3.9 verificadas."
+          test -f settings.gradle.kts
+          test -f build.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/assets/index.html
+          grep -q 'versionName = "1.4.0"' app/build.gradle.kts
+          grep -q 'versionCode = 10' app/build.gradle.kts
+          echo "Estructura y versión 1.4.0 verificadas."
 
       - name: Validar JavaScript de la interfaz
         shell: bash
@@ -62,10 +68,10 @@ jobs:
           from pathlib import Path
           import re
           html = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S)
+          scripts = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S)
           if not scripts:
               raise SystemExit('No se encontró JavaScript inline para validar.')
-          Path('/tmp/emprendia-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
+          Path('/tmp/emprendia-inline.js').write_text('\\n'.join(scripts), encoding='utf-8')
           PY
           node --check /tmp/emprendia-inline.js
 
@@ -77,12 +83,12 @@ jobs:
           gradle --no-daemon :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.3.9.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.4.0.apk"
 
       - name: Publicar APK como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-1.3.9
-          path: EMPRENDIA-APK-1.3.9.apk
+          name: EMPRENDIA-APK-1.4.0
+          path: EMPRENDIA-APK-1.4.0.apk
           if-no-files-found: error
           retention-days: 30
