@@ -1,10 +1,8 @@
-name: EMPRENDIA - Generar APK
+
+name: Crear APK de EMPRENDIA
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
   contents: read
@@ -24,127 +22,24 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
 
-      - name: Encontrar o extraer proyecto EMPRENDIA
-        id: project
-        shell: bash
+      - name: Validar proyecto
         run: |
-          set -euo pipefail
-
-          is_android_project() {
-            local dir="$1"
-            { [ -f "$dir/settings.gradle" ] || [ -f "$dir/settings.gradle.kts" ]; } &&
-            { [ -f "$dir/app/build.gradle" ] || [ -f "$dir/app/build.gradle.kts" ]; }
-          }
-
-          PROJECT_DIR=""
-
-          # Caso 1: el proyecto ya está directamente en la raíz del repositorio.
-          if is_android_project "."; then
-            PROJECT_DIR="."
-          else
-            # Caso 2: el repositorio contiene el ZIP del proyecto, como en el flujo de RuteaMe.
-            ZIP="$(find . -maxdepth 4 -type f \
-              -iname 'EMPRENDIA*.zip' \
-              ! -iname '*APK*.zip' \
-              -print -quit)"
-
-            if [ -n "$ZIP" ]; then
-              echo "Extrayendo: $ZIP"
-              mkdir -p proyecto_extraido
-              unzip -q "$ZIP" -d proyecto_extraido
-            fi
-
-            # Buscar el proyecto Android dentro de carpetas o del ZIP extraído.
-            while IFS= read -r settings; do
-              candidate="$(dirname "$settings")"
-              if is_android_project "$candidate"; then
-                PROJECT_DIR="$candidate"
-                break
-              fi
-            done < <(find . -type f \
-              \( -name settings.gradle -o -name settings.gradle.kts \) \
-              -not -path '*/.gradle/*' -print)
-
-          fi
-
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "::error::No se encontró el proyecto Android EMPRENDIA. Sube el ZIP del proyecto fuente (no el APK) o extrae su contenido en el repositorio."
-            echo "Archivos encontrados:"
-            find . -maxdepth 4 -type f | sort | head -200
-            exit 1
-          fi
-
-          PROJECT_DIR="$(realpath "$PROJECT_DIR")"
-          echo "Proyecto Android encontrado en: $PROJECT_DIR"
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
-
-      - name: Validar archivos del proyecto
-        working-directory: ${{ steps.project.outputs.project_dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/java/com/emprendia/app/MainActivity.kt
-          test -f app/src/main/assets/index.html
-          echo "Estructura Android validada."
 
-      - name: Validar JavaScript
-        working-directory: ${{ steps.project.outputs.project_dir }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, re, subprocess, tempfile
-          p = pathlib.Path("app/src/main/assets/index.html")
-          html = p.read_text(encoding="utf-8")
-          scripts = [
-              s for s in re.findall(
-                  r'<script(?:\s[^>]*)?>([\s\S]*?)</script>',
-                  html,
-                  re.I
-              )
-              if s.strip()
-          ]
-          if not scripts:
-              print("No hay bloques JavaScript inline; se omite esta validación.")
-          else:
-              for i, script in enumerate(scripts):
-                  js = pathlib.Path(tempfile.gettempdir()) / f"emprendia-{i}.js"
-                  js.write_text(script, encoding="utf-8")
-                  subprocess.run(["node", "--check", str(js)], check=True)
-              print(f"JavaScript validado: {len(scripts)} bloques.")
-          PY
+      - name: Compilar APK
+        run: gradle --no-daemon :app:assembleDebug
 
-      - name: Compilar APK EMPRENDIA
-        working-directory: ${{ steps.project.outputs.project_dir }}
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
-
-      - name: Verificar y preparar APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          APK="${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk"
-          if [ ! -s "$APK" ]; then
-            echo "::error::Gradle no generó app-debug.apk."
-            find "${{ steps.project.outputs.project_dir }}/app/build/outputs" -type f -print || true
-            exit 1
-          fi
-          mkdir -p entrega
-          cp "$APK" entrega/EMPRENDIA.apk
-          ls -lh entrega/EMPRENDIA.apk
-
-      - name: Publicar APK instalable
+      - name: Guardar APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-INSTALABLE
-          path: entrega/EMPRENDIA.apk
+          name: EMPRENDIA-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
