@@ -1,11 +1,10 @@
 
-name: EMPRENDIA - Generar APK instalable
+name: EMPRENDIA - Generar APK
 
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
+    branches: [ main ]
 
 permissions:
   contents: read
@@ -15,96 +14,31 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Descargar codigo
+      - name: Descargar proyecto
         uses: actions/checkout@v4
 
-      - name: Configurar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar Android SDK
-        shell: bash
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME" -name sdkmanager -type f | head -n 1)
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          "$SDKMANAGER" "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0"
-
-      - name: Preparar Gradle
+      - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extraer proyecto EMPRENDIA
-        shell: bash
-        run: |
-          mkdir -p proyecto
-
-          ZIP=$(find . -maxdepth 1 -type f \
-            -iname 'EMPRENDIA-completo*.zip' | head -n 1)
-
-          if [ -z "$ZIP" ]; then
-            ZIP=$(find . -maxdepth 1 -type f \
-              -iname 'EMPRENDIA*.zip' | head -n 1)
-          fi
-
-          if [ -n "$ZIP" ]; then
-            unzip -q "$ZIP" -d proyecto
-          else
-            cp -a . proyecto/
-          fi
-
-          SETTINGS=$(find proyecto -type f \
-            \( -name settings.gradle.kts \
-            -o -name settings.gradle \) \
-            -not -path '*/.gradle/*' | head -n 1)
-
-          if [ -z "$SETTINGS" ]; then
-            echo "ERROR: No se encontro el proyecto Android."
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$SETTINGS")
-
-          if [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ] && \
-             [ ! -f "$PROJECT_DIR/app/build.gradle" ]; then
-            echo "ERROR: No se encontro el modulo app."
-            exit 1
-          fi
-
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-      - name: Compilar APK EMPRENDIA
-        run: |
-          gradle -p "$PROJECT_DIR" \
-            --no-daemon \
-            :app:assembleDebug
+      - name: Compilar EMPRENDIA
+        run: gradle --no-daemon :app:assembleDebug
 
       - name: Verificar APK
-        shell: bash
         run: |
-          APK="$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk"
+          test -s app/build/outputs/apk/debug/app-debug.apk
 
-          if [ ! -s "$APK" ]; then
-            echo "ERROR: No se genero el APK."
-            exit 1
-          fi
-
-          AAPT=$(find "$ANDROID_HOME/build-tools" \
-            -name aapt -type f | sort -V | tail -n 1)
-
-          "$AAPT" dump badging "$APK" | head -n 3
-
-          mkdir -p entrega
-          cp "$APK" entrega/EMPRENDIA.apk
-
-      - name: Descargar APK instalable
+      - name: Entregar APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-INSTALABLE
-          path: entrega/EMPRENDIA.apk
+          name: EMPRENDIA-APK-1.1.0
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
