@@ -1,10 +1,11 @@
 
-name: EMPRENDIA APK
+name: Generar APK EMPRENDIA
 
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -12,52 +13,23 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
 
     steps:
-      - name: Descargar repositorio
+      - name: Descargar proyecto
         uses: actions/checkout@v4
 
-      - name: Preparar Java
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Preparar proyecto
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar SDK
         run: |
-          mkdir -p proyecto
-          for archivo in ./*.zip; do
-            if [ -f "$archivo" ]; then
-              unzip -oq "$archivo" -d proyecto
-            fi
-          done
-
-          ARCHIVO=$(find proyecto . -type f -name settings.gradle.kts -not -path '*/.gradle/*' | head -n 1)
-          if [ -z "$ARCHIVO" ]; then
-            ARCHIVO=$(find proyecto . -type f -name settings.gradle -not -path '*/.gradle/*' | head -n 1)
-          fi
-
-          if [ -z "$ARCHIVO" ]; then
-            echo "No se encontró el proyecto Android."
-            exit 1
-          fi
-
-          RUTA=$(dirname "$ARCHIVO")
-          test -d "$RUTA/app"
-          echo "PROYECTO=$RUTA" >> "$GITHUB_ENV"
-
-      - name: Configurar SDK Android
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "No se encontró sdkmanager."
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" \
-            "platform-tools" \
+          sdkmanager "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
 
@@ -66,13 +38,52 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Compilar APK
-        run: gradle --no-daemon -p "$PROYECTO" :app:assembleDebug
+      - name: Localizar proyecto EMPRENDIA
+        id: project
+        shell: bash
+        run: |
+          PROJECT_DIR=""
+          while IFS= read -r file; do
+            dir=$(dirname "$file")
+            if [ -f "$dir/app/build.gradle.kts" ] || \
+               [ -f "$dir/app/build.gradle" ]; then
+              PROJECT_DIR="$dir"
+              break
+            fi
+          done < <(find . -type f \( \
+            -name settings.gradle.kts -o \
+            -name settings.gradle \
+            \) -not -path '*/.gradle/*')
 
-      - name: Guardar APK
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "No se encontró el proyecto Android ni el módulo app."
+            exit 1
+          fi
+
+          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          echo "Proyecto encontrado: $PROJECT_DIR"
+
+      - name: Compilar EMPRENDIA
+        run: |
+          gradle -p "${{ steps.project.outputs.project_dir }}" \
+            --no-daemon :app:assembleDebug
+
+      - name: Preparar APK
+        run: |
+          APK="${{ steps.project.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk"
+
+          if [ ! -f "$APK" ]; then
+            echo "No se generó el APK."
+            exit 1
+          fi
+
+          mkdir -p entrega
+          cp "$APK" entrega/EMPRENDIA.apk
+
+      - name: Entregar APK
         uses: actions/upload-artifact@v4
         with:
           name: EMPRENDIA-APK
-          path: ${{ env.PROYECTO }}/app/build/outputs/apk/debug/*.apk
+          path: entrega/EMPRENDIA.apk
           if-no-files-found: error
           retention-days: 30
