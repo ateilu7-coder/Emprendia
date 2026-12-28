@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.4.0
+name: Crear APK de EMPRENDIA 1.4.8
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.4.0
+    name: Compilar EMPRENDIA 1.4.8
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -20,26 +20,20 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extraer proyecto EMPRENDIA 1.4.0
+      - name: Extraer proyecto EMPRENDIA 1.4.8
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.4.0-PROYECTO-LISTO-PARA-SUBIR.zip"
+          ARCHIVE="EMPRENDIA-1.4.8-PROYECTO-LISTO-PARA-SUBIR.zip"
           if [ ! -f "$ARCHIVE" ]; then
             echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."
-            echo "Archivos disponibles:"
             find . -maxdepth 2 -type f | sort | head -100
             exit 1
           fi
           mkdir -p "$GITHUB_WORKSPACE/_emprendia_source"
           unzip -q "$ARCHIVE" -d "$GITHUB_WORKSPACE/_emprendia_source"
-          if [ ! -f "$GITHUB_WORKSPACE/_emprendia_source/settings.gradle.kts" ]; then
-            echo "ERROR: El ZIP no contiene settings.gradle.kts en su raíz."
-            find "$GITHUB_WORKSPACE/_emprendia_source" -maxdepth 4 -type f | sort | head -100
-            exit 1
-          fi
+          test -f "$GITHUB_WORKSPACE/_emprendia_source/settings.gradle.kts"
           echo "PROJECT_DIR=$GITHUB_WORKSPACE/_emprendia_source" >> "$GITHUB_ENV"
-          echo "Proyecto extraído correctamente."
 
       - name: Configurar Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v4
@@ -55,11 +49,11 @@ jobs:
           test -f build.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/assets/index.html
-          grep -q 'versionName = "1.4.0"' app/build.gradle.kts
-          grep -q 'versionCode = 10' app/build.gradle.kts
-          echo "Estructura y versión 1.4.0 verificadas."
+          grep -q 'versionName = "1.4.8"' app/build.gradle.kts
+          grep -q 'versionCode = 14' app/build.gradle.kts
+          echo "Estructura y versión 1.4.8 verificadas."
 
-      - name: Validar JavaScript de la interfaz
+      - name: Validar JavaScript
         shell: bash
         run: |
           set -euo pipefail
@@ -68,10 +62,10 @@ jobs:
           from pathlib import Path
           import re
           html = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
-          scripts = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.S)
+          scripts = re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>', html, re.S)
           if not scripts:
-              raise SystemExit('No se encontró JavaScript inline para validar.')
-          Path('/tmp/emprendia-inline.js').write_text('\\n'.join(scripts), encoding='utf-8')
+              raise SystemExit('No se encontró JavaScript inline.')
+          Path('/tmp/emprendia-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
           node --check /tmp/emprendia-inline.js
 
@@ -83,12 +77,12 @@ jobs:
           gradle --no-daemon :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.4.0.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.4.8.apk"
 
       - name: Publicar APK como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-1.4.0
-          path: EMPRENDIA-APK-1.4.0.apk
+          name: EMPRENDIA-APK-1.4.8
+          path: EMPRENDIA-APK-1.4.8.apk
           if-no-files-found: error
           retention-days: 30
