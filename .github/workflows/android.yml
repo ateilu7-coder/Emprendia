@@ -24,7 +24,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.6.2-PROYECTO-LISTO-PARA-SUBIR.zip"
+          ARCHIVE="EMPRENDIA-1.6.2-PROYECTO-CORREGIDO-PARA-SUBIR.zip"
           test -s "$ARCHIVE" || { echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."; exit 1; }
           mkdir -p "$RUNNER_TEMP/emprendia-source"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/emprendia-source"
