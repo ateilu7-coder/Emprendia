@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.4.8
+name: Crear APK de EMPRENDIA 1.5.1
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.4.8
+    name: Compilar EMPRENDIA 1.5.1
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -20,11 +20,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extraer proyecto EMPRENDIA 1.4.8
+      - name: Extraer proyecto EMPRENDIA 1.5.1
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.4.8-PROYECTO-LISTO-PARA-SUBIR.zip"
+          ARCHIVE="EMPRENDIA-1.5.1-PROYECTO-LISTO-PARA-SUBIR.zip"
           if [ ! -f "$ARCHIVE" ]; then
             echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."
             find . -maxdepth 2 -type f | sort | head -100
@@ -49,9 +49,9 @@ jobs:
           test -f build.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/assets/index.html
-          grep -q 'versionName = "1.4.8"' app/build.gradle.kts
-          grep -q 'versionCode = 14' app/build.gradle.kts
-          echo "Estructura y versión 1.4.8 verificadas."
+          grep -q 'versionName = "1.5.1"' app/build.gradle.kts
+          grep -q 'versionCode = 17' app/build.gradle.kts
+          echo "Estructura y versión 1.5.1 verificadas."
 
       - name: Validar JavaScript
         shell: bash
@@ -77,12 +77,12 @@ jobs:
           gradle --no-daemon :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.4.8.apk"
+          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.5.1.apk"
 
       - name: Publicar APK como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-1.4.8
-          path: EMPRENDIA-APK-1.4.8.apk
+          name: EMPRENDIA-APK-1.5.1
+          path: EMPRENDIA-APK-1.5.1.apk
           if-no-files-found: error
           retention-days: 30
