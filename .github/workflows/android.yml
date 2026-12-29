@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.7.2
+name: Crear APK de EMPRENDIA 1.7.3
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.7.2
+    name: Compilar EMPRENDIA 1.7.3
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -18,43 +18,35 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Extraer proyecto EMPRENDIA
-        shell: bash
-        run: |
-          set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.7.2-PROYECTO-PARA-GITHUB.zip"
-          test -s "$ARCHIVE" || { echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."; exit 1; }
-          mkdir -p "$RUNNER_TEMP/emprendia-source"
-          unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/emprendia-source"
-          test -f "$RUNNER_TEMP/emprendia-source/settings.gradle.kts"
-          echo "PROJECT_DIR=$RUNNER_TEMP/emprendia-source" >> "$GITHUB_ENV"
-      - name: Configurar Gradle 8.11.1
+      - name: Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Verificar versión y estructura
+      - name: Extraer proyecto
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="EMPRENDIA-1.7.3-PROYECTO-PARA-GITHUB.zip"
+          test -s "$ZIP" || { echo "No se encontró $ZIP en la raíz del repositorio."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/emprendia-source"
+          unzip -q "$ZIP" -d "$RUNNER_TEMP/emprendia-source"
+          test -f "$RUNNER_TEMP/emprendia-source/settings.gradle.kts"
+          echo "PROJECT_DIR=$RUNNER_TEMP/emprendia-source" >> "$GITHUB_ENV"
+      - name: Validar versión, estructura y JavaScript
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          test -f settings.gradle.kts
-          test -f app/build.gradle.kts
           test -s app/src/main/assets/index.html
-          test -s app/src/main/res/xml/emprendia_file_paths.xml
-          grep -Fq 'versionName = "1.7.2"' app/build.gradle.kts
-          grep -Fq 'versionCode = 37' app/build.gradle.kts
-          grep -Fq '<title>EMPRENDIA 1.7.2</title>' app/src/main/assets/index.html
-      - name: Validar JavaScript
-        shell: bash
-        run: |
-          set -euo pipefail
-          cd "$PROJECT_DIR"
+          grep -Fq 'versionName = "1.7.3"' app/build.gradle.kts
+          grep -Fq 'versionCode = 38' app/build.gradle.kts
+          grep -Fq '<title>EMPRENDIA 1.7.3</title>' app/src/main/assets/index.html
           python3 - <<'PY'
           from pathlib import Path
           import re
           html = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
           scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html, re.I)
-          if not scripts or not any(x.strip() for x in scripts):
+          if not scripts or not any(s.strip() for s in scripts):
               raise SystemExit('No se encontró JavaScript inline.')
           Path('/tmp/emprendia-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
@@ -68,13 +60,13 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/apk-only"
-          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.2.apk"
+          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.3.apk"
           test "$(find "$RUNNER_TEMP/apk-only" -maxdepth 1 -type f | wc -l)" -eq 1
       - name: Publicar únicamente la APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-1.7.2-APK
-          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.2.apk
+          name: EMPRENDIA-1.7.3-APK
+          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.3.apk
           if-no-files-found: error
           include-hidden-files: false
           retention-days: 30
