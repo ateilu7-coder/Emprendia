@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.7.0
+name: Crear APK de EMPRENDIA 1.7.1
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.7.0
+    name: Compilar EMPRENDIA 1.7.1
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.7.0-PROYECTO-PARA-GITHUB.zip"
+          ARCHIVE="EMPRENDIA-1.7.1-PROYECTO-PARA-GITHUB.zip"
           test -s "$ARCHIVE" || { echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."; exit 1; }
           mkdir -p "$RUNNER_TEMP/emprendia-source"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/emprendia-source"
@@ -40,9 +40,10 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -s app/src/main/assets/index.html
-          grep -Fq 'versionName = "1.7.0"' app/build.gradle.kts
-          grep -Fq 'versionCode = 35' app/build.gradle.kts
-          grep -Fq '<title>EMPRENDIA 1.7.0</title>' app/src/main/assets/index.html
+          test -s app/src/main/res/xml/emprendia_file_paths.xml
+          grep -Fq 'versionName = "1.7.1"' app/build.gradle.kts
+          grep -Fq 'versionCode = 36' app/build.gradle.kts
+          grep -Fq '<title>EMPRENDIA 1.7.1</title>' app/src/main/assets/index.html
       - name: Validar JavaScript
         shell: bash
         run: |
@@ -67,13 +68,13 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/apk-only"
-          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.0.apk"
+          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.1.apk"
           test "$(find "$RUNNER_TEMP/apk-only" -maxdepth 1 -type f | wc -l)" -eq 1
       - name: Publicar únicamente la APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-1.7.0-APK
-          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.0.apk
+          name: EMPRENDIA-1.7.1-APK
+          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.1.apk
           if-no-files-found: error
           include-hidden-files: false
           retention-days: 30
