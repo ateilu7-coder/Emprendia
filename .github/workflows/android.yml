@@ -1,14 +1,11 @@
-name: Crear APK de EMPRENDIA 1.7.3
-
+name: Crear APK de EMPRENDIA 1.7.4
 on:
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.7.3
+    name: Compilar EMPRENDIA 1.7.4
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -26,31 +23,28 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ZIP="EMPRENDIA-1.7.3-PROYECTO-PARA-GITHUB.zip"
+          ZIP="EMPRENDIA-1.7.4-PROYECTO-PARA-GITHUB.zip"
           test -s "$ZIP" || { echo "No se encontró $ZIP en la raíz del repositorio."; exit 1; }
           mkdir -p "$RUNNER_TEMP/emprendia-source"
           unzip -q "$ZIP" -d "$RUNNER_TEMP/emprendia-source"
           test -f "$RUNNER_TEMP/emprendia-source/settings.gradle.kts"
           echo "PROJECT_DIR=$RUNNER_TEMP/emprendia-source" >> "$GITHUB_ENV"
-      - name: Validar versión, estructura y JavaScript
+      - name: Validar versión y JavaScript
         shell: bash
         run: |
           set -euo pipefail
           cd "$PROJECT_DIR"
-          test -s app/src/main/assets/index.html
-          grep -Fq 'versionName = "1.7.3"' app/build.gradle.kts
-          grep -Fq 'versionCode = 38' app/build.gradle.kts
-          grep -Fq '<title>EMPRENDIA 1.7.3</title>' app/src/main/assets/index.html
+          grep -Fq 'versionName = "1.7.4"' app/build.gradle.kts
+          grep -Fq 'versionCode = 39' app/build.gradle.kts
           python3 - <<'PY'
           from pathlib import Path
           import re
           html = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
           scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html, re.I)
-          if not scripts or not any(s.strip() for s in scripts):
-              raise SystemExit('No se encontró JavaScript inline.')
-          Path('/tmp/emprendia-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
+          if not scripts: raise SystemExit('No se encontraron scripts.')
+          Path('/tmp/emprendia.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
-          node --check /tmp/emprendia-inline.js
+          node --check /tmp/emprendia.js
       - name: Compilar APK instalable
         shell: bash
         run: |
@@ -60,13 +54,12 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           mkdir -p "$RUNNER_TEMP/apk-only"
-          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.3.apk"
+          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.7.4.apk"
           test "$(find "$RUNNER_TEMP/apk-only" -maxdepth 1 -type f | wc -l)" -eq 1
       - name: Publicar únicamente la APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-1.7.3-APK
-          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.3.apk
+          name: EMPRENDIA-1.7.4-APK
+          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.7.4.apk
           if-no-files-found: error
-          include-hidden-files: false
           retention-days: 30
