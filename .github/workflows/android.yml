@@ -1,4 +1,4 @@
-name: Crear APK de EMPRENDIA 1.6.3
+name: Crear APK de EMPRENDIA 1.6.4
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   build:
-    name: Compilar EMPRENDIA 1.6.3
+    name: Compilar EMPRENDIA 1.6.4
     runs-on: ubuntu-latest
     steps:
       - name: Descargar repositorio
@@ -20,11 +20,11 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Extraer proyecto EMPRENDIA 1.6.3
+      - name: Extraer proyecto EMPRENDIA
         shell: bash
         run: |
           set -euo pipefail
-          ARCHIVE="EMPRENDIA-1.6.3-PROYECTO-CORREGIDO-PARA-SUBIR.zip"
+          ARCHIVE="EMPRENDIA-1.6.4-PROYECTO-PARA-GITHUB.zip"
           test -s "$ARCHIVE" || { echo "ERROR: No se encontró $ARCHIVE en la raíz del repositorio."; exit 1; }
           mkdir -p "$RUNNER_TEMP/emprendia-source"
           unzip -q "$ARCHIVE" -d "$RUNNER_TEMP/emprendia-source"
@@ -36,7 +36,7 @@ jobs:
         with:
           gradle-version: '8.11.1'
 
-      - name: Verificar estructura, versión y recursos
+      - name: Verificar estructura y versión
         shell: bash
         run: |
           set -euo pipefail
@@ -46,9 +46,9 @@ jobs:
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
           test -s app/src/main/assets/index.html
-          grep -Fq 'versionName = "1.6.3"' app/build.gradle.kts
-          grep -Fq 'versionCode = 28' app/build.gradle.kts
-          grep -Fq '<title>EMPRENDIA 1.6.3</title>' app/src/main/assets/index.html
+          grep -Fq 'versionName = "1.6.4"' app/build.gradle.kts
+          grep -Fq 'versionCode = 29' app/build.gradle.kts
+          grep -Fq '<title>EMPRENDIA 1.6.4</title>' app/src/main/assets/index.html
 
       - name: Validar JavaScript
         shell: bash
@@ -60,13 +60,13 @@ jobs:
           import re
           html = Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
           scripts = re.findall(r'<script(?:\s[^>]*)?>([\s\S]*?)</script>', html, re.I)
-          if not scripts or not any(x.strip() for x in scripts):
+          if not scripts or not any(s.strip() for s in scripts):
               raise SystemExit('No se encontró JavaScript inline.')
           Path('/tmp/emprendia-inline.js').write_text('\n'.join(scripts), encoding='utf-8')
           PY
           node --check /tmp/emprendia-inline.js
 
-      - name: Compilar APK debug
+      - name: Compilar APK instalable
         shell: bash
         run: |
           set -euo pipefail
@@ -74,12 +74,15 @@ jobs:
           gradle --no-daemon :app:assembleDebug
           APK="app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          cp "$APK" "$GITHUB_WORKSPACE/EMPRENDIA-APK-1.6.3.apk"
+          mkdir -p "$RUNNER_TEMP/apk-only"
+          cp "$APK" "$RUNNER_TEMP/apk-only/EMPRENDIA-1.6.4.apk"
+          test "$(find "$RUNNER_TEMP/apk-only" -maxdepth 1 -type f | wc -l)" -eq 1
 
-      - name: Publicar APK como artefacto
+      - name: Publicar únicamente la APK
         uses: actions/upload-artifact@v4
         with:
-          name: EMPRENDIA-APK-1.6.3
-          path: EMPRENDIA-APK-1.6.3.apk
+          name: EMPRENDIA-1.6.4-APK
+          path: ${{ runner.temp }}/apk-only/EMPRENDIA-1.6.4.apk
           if-no-files-found: error
+          include-hidden-files: false
           retention-days: 30
